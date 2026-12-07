@@ -1,0 +1,2226 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rimsha AI Voice Call</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #060913;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+
+    /* Ambient Animated Background Blobs */
+    .bg-blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(90px);
+      opacity: 0.28;
+      pointer-events: none;
+      z-index: 0;
+      animation: float-blob 12s ease-in-out infinite alternate;
+    }
+    @keyframes float-blob {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(25px, -30px) scale(1.12); }
+    }
+
+    /* Animated Voice Visualizer Orb */
+    .orb-container {
+      position: relative;
+      width: 192px;
+      height: 192px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #particleRingCanvas {
+      position: absolute;
+      inset: -12px;
+      width: 216px;
+      height: 216px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .orb-halo {
+      position: absolute;
+      inset: 6px;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, #f472b6, #a855f7, #ec4899, #f472b6);
+      opacity: 0.5;
+      filter: blur(12px);
+      animation: spin-halo 8s linear infinite;
+      pointer-events: none;
+    }
+    @keyframes spin-halo {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .orb {
+      width: 146px;
+      height: 146px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 25%, #f472b6, #ec4899 58%, #9d174d 100%);
+      box-shadow: 0 0 42px rgba(236, 72, 153, 0.5), inset 0 0 24px rgba(255, 255, 255, 0.35);
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border: 3px solid rgba(251, 207, 232, 0.65);
+    }
+
+    .orb-ring {
+      position: absolute;
+      inset: 8px;
+      border-radius: 50%;
+      border: 2px solid rgba(244, 114, 182, 0.4);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Listening State (Soft Pink/Emerald Glow) */
+    .state-listening .orb {
+      background: radial-gradient(circle at 30% 25%, #6ee7b7, #10b981 60%, #047857 100%);
+      box-shadow: 0 0 48px rgba(16, 185, 129, 0.7), inset 0 0 22px rgba(255, 255, 255, 0.45);
+      border-color: rgba(167, 243, 208, 0.75);
+      animation: breathe 1.6s ease-in-out infinite;
+    }
+    .state-listening .orb-halo {
+      background: conic-gradient(from 0deg, #34d399, #06b6d4, #10b981, #34d399);
+      opacity: 0.65;
+    }
+    .state-listening .orb-ring {
+      border-color: rgba(16, 185, 129, 0.5);
+      animation: ripple 1.8s linear infinite;
+    }
+    .state-listening .orb-ring.delay {
+      animation-delay: 0.9s;
+    }
+
+    /* Thinking State (Purple/Lavender Glow) */
+    .state-thinking .orb {
+      background: radial-gradient(circle at 30% 25%, #d8b4fe, #9333ea 60%, #581c87 100%);
+      box-shadow: 0 0 48px rgba(147, 51, 234, 0.7), inset 0 0 22px rgba(255, 255, 255, 0.45);
+      border-color: rgba(233, 213, 255, 0.75);
+      animation: pulse-fast 0.9s ease-in-out infinite;
+    }
+    .state-thinking .orb-halo {
+      background: conic-gradient(from 0deg, #c084fc, #6366f1, #a855f7, #c084fc);
+      opacity: 0.7;
+      animation-duration: 2.5s;
+    }
+
+    /* Speaking State (Vibrant Rose/Pink Wave + Lip Sync) */
+    .state-speaking .orb {
+      background: radial-gradient(circle at 30% 25%, #f9a8d4, #ec4899 60%, #be185d 100%);
+      box-shadow: 0 0 58px rgba(236, 72, 153, 0.9), inset 0 0 26px rgba(255, 255, 255, 0.55);
+      border-color: rgba(253, 242, 248, 0.9);
+      animation: speak-wave 0.55s ease-in-out infinite alternate;
+    }
+    .state-speaking .orb-halo {
+      opacity: 0.85;
+      animation-duration: 3s;
+    }
+    .state-speaking .orb-ring {
+      border-color: rgba(244, 114, 182, 0.65);
+      animation: ripple 1.1s linear infinite;
+    }
+
+    /* Cute Avatar Face Animations */
+    .avatar-eye {
+      transform-origin: center;
+      animation: blink 4.2s infinite;
+    }
+    .state-speaking #mouthSmile {
+      opacity: 0;
+    }
+    .state-speaking #mouthOpen {
+      opacity: 1;
+      transform-origin: 100px 136px;
+      animation: lip-sync 0.22s ease-in-out infinite alternate;
+    }
+    .state-thinking .avatar-head {
+      transform: rotate(-4deg) translateY(-2px);
+      transform-origin: center;
+      transition: transform 0.3s ease;
+    }
+    .state-listening .avatar-head {
+      transform: scale(1.03);
+      transform-origin: center;
+      transition: transform 0.3s ease;
+    }
+    .state-happy .cheek-blush {
+      fill-opacity: 0.78 !important;
+      transition: fill-opacity 0.3s ease;
+    }
+
+    /* Live Avatar Laughing / Reacting Animations */
+    @keyframes avatar-laugh-bounce {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      25% { transform: translateY(-4px) rotate(-3deg); }
+      50% { transform: translateY(1px) rotate(3deg); }
+      75% { transform: translateY(-3px) rotate(-2deg); }
+    }
+    .state-laughing .avatar-head {
+      animation: avatar-laugh-bounce 0.32s ease-in-out infinite;
+    }
+    .state-laughing .eyes-normal {
+      opacity: 0;
+    }
+    .state-laughing .eyes-happy {
+      opacity: 1 !important;
+    }
+    .state-laughing #mouthSmile {
+      opacity: 0;
+    }
+    .state-laughing #mouthLaugh {
+      opacity: 1 !important;
+    }
+    .state-laughing .cheek-blush {
+      fill-opacity: 0.88 !important;
+    }
+
+    @keyframes blink {
+      0%, 94%, 100% { transform: scaleY(1); }
+      97% { transform: scaleY(0.08); }
+    }
+    @keyframes lip-sync {
+      0% { transform: scaleY(0.45) scaleX(0.95); }
+      100% { transform: scaleY(1.15) scaleX(1.05); }
+    }
+
+    @keyframes breathe {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+    @keyframes pulse-fast {
+      0%, 100% { transform: scale(0.96); opacity: 0.9; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+    @keyframes speak-wave {
+      0% { transform: scale(1); }
+      100% { transform: scale(1.14); }
+    }
+    @keyframes ripple {
+      0% { transform: scale(0.8); opacity: 0.85; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+
+    /* Sound Wave Bars */
+    .eq-bar {
+      width: 3px;
+      height: 6px;
+      border-radius: 9999px;
+      background: #f472b6;
+      transition: height 0.1s ease, background-color 0.2s ease;
+    }
+    .state-speaking .eq-bar {
+      animation: eq-bounce 0.45s ease-in-out infinite alternate;
+    }
+    .state-speaking .eq-bar:nth-child(2) { animation-delay: 0.1s; }
+    .state-speaking .eq-bar:nth-child(3) { animation-delay: 0.2s; }
+    .state-speaking .eq-bar:nth-child(4) { animation-delay: 0.12s; }
+    .state-speaking .eq-bar:nth-child(5) { animation-delay: 0.25s; }
+    .state-speaking .eq-bar:nth-child(6) { animation-delay: 0.15s; }
+    .state-speaking .eq-bar:nth-child(7) { animation-delay: 0.28s; }
+    @keyframes eq-bounce {
+      0% { height: 5px; }
+      100% { height: 20px; }
+    }
+
+    /* Incoming Ringing Animation */
+    @keyframes ring-shake {
+      0%, 100% { transform: rotate(0deg); }
+      20% { transform: rotate(-12deg); }
+      40% { transform: rotate(12deg); }
+      60% { transform: rotate(-8deg); }
+      80% { transform: rotate(8deg); }
+    }
+    .ring-bell {
+      animation: ring-shake 1.1s ease-in-out infinite;
+    }
+
+    /* Floating Emoji Burst Animation */
+    @keyframes float-up-fade {
+      0% { transform: translateY(0) scale(0.7); opacity: 1; }
+      100% { transform: translateY(-95px) scale(1.35); opacity: 0; }
+    }
+    .floating-emoji {
+      position: fixed;
+      font-size: 22px;
+      pointer-events: none;
+      z-index: 60;
+      animation: float-up-fade 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Custom Scrollbar for Transcript */
+    .transcript-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .transcript-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+      border-radius: 10px;
+    }
+    .transcript-scroll::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.6);
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 bg-[#060913] relative">
+
+  <!-- Ambient Background Glow Orbs -->
+  <div id="bgBlob1" class="bg-blob w-80 h-80 bg-pink-600 -top-16 -left-16"></div>
+  <div id="bgBlob2" class="bg-blob w-80 h-80 bg-purple-600 bottom-0 -right-16" style="animation-delay: 4s;"></div>
+
+  <!-- Main Phone Call Container -->
+  <div id="appCard" class="relative z-10 w-full max-w-md bg-slate-900/85 backdrop-blur-2xl border border-white/15 rounded-[2rem] shadow-[0_25px_75px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col transition-all duration-500">
+
+    <!-- GitHub / Custom Gemini API Key Setup Drawer -->
+    <div id="apiKeyDrawer" class="hidden absolute inset-x-4 top-16 z-30 bg-slate-900/95 backdrop-blur-xl border border-emerald-500/40 rounded-2xl p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-bold text-emerald-300">Gemini API Key (GitHub / Live Hosting)</span>
+        <button id="closeApiKeyBtn" type="button" class="text-xs text-slate-400 hover:text-white px-2 py-0.5 rounded bg-slate-800">Close</button>
+      </div>
+      <p class="text-[10px] text-slate-400 mb-2">GitHub Pages par chalane ke liye apni free Google AI Studio Gemini API Key yahan save karein (key sirf aapke browser mein safe rahegi):</p>
+      <div class="flex gap-1.5">
+        <input id="customApiKeyInput" type="password" placeholder="AIzaSy..." class="flex-1 bg-slate-800 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-400" />
+        <button id="saveApiKeyBtn" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3 py-1.5 rounded-lg font-medium">Save</button>
+      </div>
+    </div>
+
+    <!-- Incoming Call Ringing Overlay -->
+    <div id="incomingOverlay" class="hidden absolute inset-0 z-40 bg-slate-950/95 backdrop-blur-2xl flex flex-col items-center justify-between p-8 text-center">
+      <div class="mt-6 flex flex-col items-center">
+        <span class="text-[10px] uppercase tracking-[0.25em] text-pink-400 font-bold mb-2">Incoming HD Voice Call</span>
+        <h2 class="text-2xl font-bold text-white">Rimsha AI</h2>
+        <p class="text-xs text-slate-400 mt-1">Ultra Neural Voice • Lahore</p>
+      </div>
+      <div class="relative flex items-center justify-center">
+        <div class="absolute w-40 h-40 rounded-full bg-pink-500/20 animate-ping"></div>
+        <div class="w-28 h-28 rounded-full bg-gradient-to-tr from-pink-600 to-purple-500 p-1 shadow-[0_0_40px_rgba(236,72,153,0.6)]">
+          <div class="w-full h-full rounded-full bg-slate-900 flex items-center justify-center text-3xl font-bold text-pink-300">R</div>
+        </div>
+      </div>
+      <div class="w-full flex items-center justify-around mb-4">
+        <button id="declineIncomingBtn" type="button" class="flex flex-col items-center gap-1.5 group">
+          <span class="w-14 h-14 rounded-full bg-rose-600 group-hover:bg-rose-500 flex items-center justify-center text-white shadow-lg shadow-rose-600/40 transition">
+            <svg class="w-6 h-6 rotate-[135deg]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z"/></svg>
+          </span>
+          <span class="text-xs text-slate-400">Decline</span>
+        </button>
+        <button id="acceptIncomingBtn" type="button" class="flex flex-col items-center gap-1.5 group">
+          <span class="ring-bell w-14 h-14 rounded-full bg-emerald-500 group-hover:bg-emerald-400 flex items-center justify-center text-white shadow-lg shadow-emerald-500/40 transition">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z"/></svg>
+          </span>
+          <span class="text-xs text-emerald-300 font-semibold">Accept</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Smart Voice Notes Drawer -->
+    <div id="notesDrawer" class="hidden absolute inset-x-4 top-16 z-30 bg-slate-900/95 backdrop-blur-xl border border-pink-500/30 rounded-2xl p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-bold text-pink-300">Rimsha Smart Notes & Reminders</span>
+        <button id="closeNotesBtn" type="button" class="text-xs text-slate-400 hover:text-white px-2 py-0.5 rounded bg-slate-800">Close</button>
+      </div>
+      <div id="notesList" class="space-y-1.5 max-h-36 overflow-y-auto text-xs text-slate-200 mb-2"></div>
+      <div class="flex gap-1.5">
+        <input id="newNoteInput" type="text" placeholder="Naya note ya reminder likhein..." class="flex-1 bg-slate-800 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none" />
+        <button id="addNoteBtn" type="button" class="bg-pink-600 hover:bg-pink-500 text-white text-xs px-3 py-1.5 rounded-lg font-medium">Add</button>
+      </div>
+    </div>
+
+    <!-- Book & Study Reference Drawer -->
+    <div id="bookDrawer" class="hidden absolute inset-x-4 top-16 z-30 bg-slate-900/95 backdrop-blur-xl border border-cyan-500/40 rounded-2xl p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-bold text-cyan-300">Book & Chapter Context</span>
+          <span id="bookActiveBadge" class="hidden text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-500/30">Loaded</span>
+        </div>
+        <button id="closeBookBtn" type="button" class="text-xs text-slate-400 hover:text-white px-2 py-0.5 rounded bg-slate-800">Close</button>
+      </div>
+      <p class="text-[10px] text-slate-400 mb-2">Apni book ka chapter/notes yahan paste karein ya page ki photo upload karein—Rimsha usi book se jawab degi!</p>
+      <textarea id="bookContextInput" rows="4" placeholder="Book ka text, chapter summary, ya sawaalat yahan paste karein..." class="w-full bg-slate-800/90 border border-white/10 rounded-xl p-2.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400 mb-2"></textarea>
+      <div class="flex items-center justify-between gap-2">
+        <label class="cursor-pointer text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-cyan-500/30 transition flex items-center gap-1">
+          <span>Book Page Photo</span>
+          <input id="bookImageInput" type="file" accept="image/*" class="hidden" />
+        </label>
+        <div class="flex items-center gap-1.5">
+          <button id="clearBookBtn" type="button" class="text-xs text-slate-400 hover:text-white px-2.5 py-1.5 rounded-lg bg-slate-800">Clear</button>
+          <button id="saveBookBtn" type="button" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs px-3 py-1.5 rounded-lg font-medium">Set Book</button>
+        </div>
+      </div>
+      <div id="bookImagePreviewWrap" class="hidden mt-2 flex items-center justify-between bg-slate-800/70 px-2.5 py-1.5 rounded-lg border border-cyan-500/20 text-[11px] text-cyan-200">
+        <span id="bookImageName" class="truncate">Page photo attached</span>
+        <button id="removeBookImgBtn" type="button" class="text-rose-400 text-[10px] ml-2">Remove</button>
+      </div>
+    </div>
+
+    <!-- Recitation & Music Studio Drawer (Poem, Naat, Song by Name) -->
+    <div id="studioDrawer" class="hidden absolute inset-x-4 top-16 z-30 bg-slate-900/95 backdrop-blur-xl border border-violet-500/40 rounded-2xl p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-bold text-violet-300">Rimsha Naat, Song & Poem Studio</span>
+        <button id="closeStudioBtn" type="button" class="text-xs text-slate-400 hover:text-white px-2 py-0.5 rounded bg-slate-800">Close</button>
+      </div>
+      <p class="text-[10px] text-slate-400 mb-2">Kisi bhi Naat, Poem, ya Song ka naam likhein—Rimsha pyari aawaz mein sunayegi:</p>
+      <div class="flex gap-1.5 mb-2.5">
+        <select id="studioTypeSelect" class="bg-slate-800 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-violet-200 focus:outline-none">
+          <option value="Naat Sharif">Naat</option>
+          <option value="English Poem">English Poem</option>
+          <option value="Urdu Nazm">Urdu Nazm</option>
+          <option value="Melodious Song">Song</option>
+        </select>
+        <input id="studioTitleInput" type="text" placeholder="Naam likhein (e.g. Faslon Ko Takalluf, Daffodils)..." class="flex-1 bg-slate-800 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-violet-400" />
+        <button id="playStudioBtn" type="button" class="bg-violet-600 hover:bg-violet-500 text-white text-xs px-3 py-1.5 rounded-lg font-medium">Sunao</button>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" data-studio-type="Naat Sharif" data-studio-title="Faslon Ko Takalluf" class="studio-preset text-[10px] px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-200 border border-emerald-500/30 hover:bg-emerald-500/25">Faslon Ko Takalluf</button>
+        <button type="button" data-studio-type="Naat Sharif" data-studio-title="Lab Pe Aati Hai Dua" class="studio-preset text-[10px] px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-200 border border-emerald-500/30 hover:bg-emerald-500/25">Lab Pe Aati Hai Dua</button>
+        <button type="button" data-studio-type="English Poem" data-studio-title="Daffodils by William Wordsworth" class="studio-preset text-[10px] px-2 py-1 rounded-lg bg-violet-500/15 text-violet-200 border border-violet-500/30 hover:bg-violet-500/25">Daffodils (EN)</button>
+        <button type="button" data-studio-type="Melodious Song" data-studio-title="Chanda Mama Door Ke (Kids Lullaby)" class="studio-preset text-[10px] px-2 py-1 rounded-lg bg-pink-500/15 text-pink-200 border border-pink-500/30 hover:bg-pink-500/25">Kids Lullaby Song</button>
+      </div>
+    </div>
+
+    <!-- Top Call Header -->
+    <div class="px-5 pt-4 pb-3 flex items-center justify-between border-b border-white/10 bg-white/[0.03] gap-2 flex-wrap">
+      <div class="flex items-center gap-2.5">
+        <div class="relative flex h-3 w-3">
+          <span id="connectionPing" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
+          <span id="connectionDot" class="relative inline-flex rounded-full h-3 w-3 bg-pink-500"></span>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm font-bold text-white tracking-tight">Rimsha AI</h1>
+            <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-gradient-to-r from-amber-300 via-pink-500 to-violet-500 text-white shadow-sm tracking-wider">PRO MAX+</span>
+          </div>
+          <p id="callTimer" class="text-[11px] text-slate-400 font-mono mt-0.5">00:00 • Standby</p>
+        </div>
+      </div>
+
+      <!-- Theme, Mood & Language Controls -->
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="apiKeyToggleBtn" type="button" title="Set Gemini API Key for GitHub Hosting"
+          class="p-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition text-xs">
+          🔑
+        </button>
+        <button id="studioToggleBtn" type="button" title="Naat, Song & Poem Studio"
+          class="p-2 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/30 transition text-xs">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
+          </svg>
+        </button>
+        <button id="bookToggleBtn" type="button" title="Book / Study Chapter Context"
+          class="p-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition text-xs relative">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+          </svg>
+          <span id="bookDotIndicator" class="hidden absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-cyan-400"></span>
+        </button>
+        <button id="ringSimBtn" type="button" title="Simulate Incoming Call from Rimsha"
+          class="p-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition text-xs">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+          </svg>
+        </button>
+        <button id="notesToggleBtn" type="button" title="Smart Notes Vault"
+          class="p-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-white/10 transition text-xs">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+          </svg>
+        </button>
+        <button id="themeToggleBtn" type="button" title="Change Card Theme"
+          class="p-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-pink-300 border border-white/10 transition text-xs">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4.098 19.902a3.75 3.75 0 005.304 0l6.401-6.402M6.75 21A3.75 3.75 0 013 17.25V4.125C3 3.504 3.504 3 4.125 3h5.25c.621 0 1.125.504 1.125 1.125v4.072M6.75 21a3.75 3.75 0 003.75-3.75V8.197M6.75 21h13.125c.621 0 1.125-.504 1.125-1.125v-5.25c0-.621-.504-1.125-1.125-1.125h-4.072M10.5 8.197l2.88-2.88c.438-.439 1.15-.439 1.59 0l3.712 3.713c.44.44.44 1.152 0 1.59l-2.879 2.88M6.75 17.25h.008v.008H6.75v-.008z" />
+          </svg>
+        </button>
+        <select id="moodSelect" aria-label="Select Rimsha Mood"
+          class="bg-slate-800/90 text-pink-200 text-xs font-medium px-2 py-1.5 rounded-xl border border-pink-500/30 focus:outline-none focus:ring-2 focus:ring-pink-500 cursor-pointer">
+          <option value="sweet" selected>Sweet</option>
+          <option value="romantic">Shaadi / Cute</option>
+          <option value="funny">Funny</option>
+          <option value="shayari">Shayari</option>
+          <option value="study">Study</option>
+          <option value="coder">Tech Pro</option>
+        </select>
+        <select id="roleSelect" aria-label="Select Rimsha Persona Role" title="Select Rimsha Role"
+          class="bg-slate-800/90 text-amber-200 text-xs font-medium px-2 py-1.5 rounded-xl border border-amber-500/30 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer">
+          <option value="friend" selected>Best Friend</option>
+          <option value="teacher">Teacher</option>
+          <option value="princess">Princess</option>
+          <option value="sister">Chhoti Behan</option>
+        </select>
+        <select id="langSelect" aria-label="Select Language"
+          class="bg-slate-800/90 text-slate-200 text-xs font-medium px-2 py-1.5 rounded-xl border border-white/10 focus:outline-none focus:ring-2 focus:ring-pink-500 cursor-pointer">
+          <option value="ur-PK" selected>Urdu</option>
+          <option value="en-US">English</option>
+          <option value="hi-IN">Hindi</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Pro Max Feature Bar: User Name, Female Voice Selector, Memory & Chime -->
+    <div class="px-4 py-2 bg-slate-950/60 border-b border-white/5 flex items-center justify-between gap-1.5 text-xs flex-wrap">
+      <div class="flex items-center gap-1">
+        <span class="text-slate-400 text-[10px]">Naam:</span>
+        <input id="userNameInput" type="text" value="Ali" maxlength="16" placeholder="Naam"
+          class="w-16 bg-slate-800/90 border border-white/10 rounded-lg px-2 py-0.5 text-[11px] text-pink-200 font-medium focus:outline-none focus:border-pink-500" />
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <select id="voicePersonaSelect" aria-label="Select Rimsha Voice Style" title="Select Neural Girl Voice"
+          class="bg-pink-500/15 text-pink-200 text-[10px] font-semibold px-2 py-0.5 rounded-lg border border-pink-500/30 focus:outline-none cursor-pointer">
+          <option value="Aoede" selected>Voice: Sweet (Aoede)</option>
+          <option value="Leda">Voice: Cute (Leda)</option>
+          <option value="Zephyr">Voice: Bright (Zephyr)</option>
+          <option value="Kore">Voice: Calm (Kore)</option>
+          <option value="browser">Voice: Fast Offline</option>
+        </select>
+        <button id="bgMusicToggleBtn" type="button" title="Soft Background Call Ambience"
+          class="text-[10px] px-2 py-0.5 rounded-lg bg-slate-800 text-slate-400 border border-white/10 hover:bg-slate-700 transition">
+          Music: OFF
+        </button>
+        <button id="memoryToggleBtn" type="button" title="Toggle Smart Memory"
+          class="text-[10px] px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition">
+          Memory: ON
+        </button>
+        <button id="sleepTimerBtn" type="button" title="Auto-End Sleep Timer"
+          class="text-[10px] px-2 py-0.5 rounded-lg bg-slate-800 text-slate-400 border border-white/10 hover:bg-slate-700 transition">
+          Timer: OFF
+        </button>
+        <button id="sfxToggleBtn" type="button"
+          class="text-[10px] px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition">
+          Chime: ON
+        </button>
+      </div>
+    </div>
+
+    <!-- Friendship, Quiz Score & Live Signal HUD -->
+    <div id="friendshipHeader" class="px-6 pt-4 pb-1 flex flex-col items-center justify-center text-center">
+      <div class="flex items-center gap-2 flex-wrap justify-center">
+        <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-pink-500/20 text-[10px]">
+          <span class="text-pink-300 font-semibold">Dosti:</span>
+          <div class="w-16 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="friendshipBar" class="h-full bg-gradient-to-r from-pink-500 via-rose-400 to-amber-300 transition-all duration-500" style="width: 35%"></div>
+          </div>
+          <span id="friendshipPercent" class="text-amber-300 font-bold">35%</span>
+        </div>
+        <button id="accessoryToggleBtn" type="button" title="Change Rimsha Cute Accessory"
+          class="px-2.5 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-[10px] text-amber-200 font-semibold transition">
+          Style: Hairpin
+        </button>
+        <span id="quizScoreBadge" class="px-2.5 py-1 rounded-full bg-violet-500/15 border border-violet-400/30 text-[10px] font-semibold text-violet-200">
+          Quiz: 0 pts
+        </span>
+        <button id="studyTimerBadge" type="button" title="Start 10-Min Study Focus Timer"
+          class="px-2.5 py-1 rounded-full bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/30 text-[10px] font-mono text-cyan-200 transition">
+          ⏳ Study: 10:00
+        </button>
+        <span id="signalHud" class="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-mono text-emerald-300">
+          HD 48kHz
+        </span>
+      </div>
+    </div>
+
+    <!-- Animated Cute Girl Avatar & Voice Visualizer Section -->
+    <div id="orbWrapper" class="px-6 pt-2 pb-3 flex flex-col items-center justify-center text-center">
+      <div id="avatarTapZone" title="Tap Rimsha to say Hi!" class="orb-container mb-3 cursor-pointer select-none active:scale-95 transition-transform">
+        <canvas id="particleRingCanvas" width="216" height="216"></canvas>
+        <div class="orb-halo"></div>
+        <div class="orb-ring"></div>
+        <div class="orb-ring delay"></div>
+        <div class="orb">
+          <!-- Cute Animated Girl SVG Avatar (Rimsha) -->
+          <svg class="avatar-head w-32 h-32" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Back Hair -->
+            <path d="M45 95C42 140 52 175 68 185H132C148 175 158 140 155 95C155 55 132 32 100 32C68 32 45 55 45 95Z" fill="#2A1635"/>
+            <!-- Neck & Shoulders -->
+            <rect x="88" y="142" width="24" height="26" rx="10" fill="#FFE0D2"/>
+            <path d="M56 188C62 166 80 160 100 160C120 160 138 166 144 188H56Z" fill="#F43F5E"/>
+            <path d="M84 161L100 176L116 161" stroke="#FFE4E6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Face Base -->
+            <path d="M58 92C58 66 76 48 100 48C124 48 142 66 142 92C142 124 124 148 100 148C76 148 58 124 58 92Z" fill="#FFECE3"/>
+            <!-- Rosy Cheeks -->
+            <ellipse class="cheek-blush" cx="73" cy="114" rx="9" ry="5" fill="#FB7185" fill-opacity="0.45"/>
+            <ellipse class="cheek-blush" cx="127" cy="114" rx="9" ry="5" fill="#FB7185" fill-opacity="0.45"/>
+            <!-- Cute Normal Eyes -->
+            <g class="eyes-normal">
+              <g class="avatar-eye">
+                <ellipse cx="80" cy="98" rx="7.5" ry="9" fill="#1E1B4B"/>
+                <circle cx="77.5" cy="94.5" r="2.8" fill="#FFFFFF"/>
+                <circle cx="82.5" cy="101" r="1.4" fill="#FFFFFF" fill-opacity="0.8"/>
+                <path d="M71 91C74 87 84 87 88 91" stroke="#2A1635" stroke-width="2.5" stroke-linecap="round"/>
+              </g>
+              <g class="avatar-eye">
+                <ellipse cx="120" cy="98" rx="7.5" ry="9" fill="#1E1B4B"/>
+                <circle cx="117.5" cy="94.5" r="2.8" fill="#FFFFFF"/>
+                <circle cx="122.5" cy="101" r="1.4" fill="#FFFFFF" fill-opacity="0.8"/>
+                <path d="M112 91C116 87 126 87 129 91" stroke="#2A1635" stroke-width="2.5" stroke-linecap="round"/>
+              </g>
+            </g>
+            <!-- Happy Laughing Curved Eyes (^ ^) -->
+            <g class="eyes-happy" opacity="0">
+              <path d="M72 100C75 92 85 92 88 100" stroke="#1E1B4B" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+              <path d="M112 100C115 92 125 92 128 100" stroke="#1E1B4B" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+            </g>
+            <!-- Cute Nose -->
+            <path d="M99 108C98 111 100 113 102 113" stroke="#E29578" stroke-width="2" stroke-linecap="round"/>
+            <!-- Idle Smile Mouth -->
+            <path id="mouthSmile" d="M91 126C95 131 105 131 109 126" stroke="#E11D48" stroke-width="3" stroke-linecap="round"/>
+            <!-- Big Happy Laughing D-Mouth -->
+            <path id="mouthLaugh" d="M88 123H112C112 135 106 140 100 140C94 140 88 135 88 123Z" fill="#BE123C" opacity="0"/>
+            <!-- Speaking Open Mouth (Lip Sync) -->
+            <ellipse id="mouthOpen" cx="100" cy="128" rx="7.5" ry="6" fill="#BE123C" opacity="0"/>
+            <!-- Front Hair Bangs -->
+            <path d="M55 92C56 58 76 42 100 42C124 42 144 58 145 92C138 74 128 65 118 62C114 74 106 80 98 82C94 72 88 64 82 62C72 68 62 78 55 92Z" fill="#3B1D4A"/>
+            <!-- Cute Hair Pin (Default Accessory) -->
+            <g id="accHairpin">
+              <rect x="124" y="64" width="12" height="5" rx="2.5" transform="rotate(22 124 64)" fill="#F472B6"/>
+            </g>
+            <!-- Cute Princess Tiara Crown Accessory -->
+            <g id="accCrown" opacity="0">
+              <path d="M78 44L84 28L100 38L116 28L122 44H78Z" fill="#FBBF24" stroke="#F59E0B" stroke-width="1.5" stroke-linejoin="round"/>
+              <circle cx="100" cy="36" r="2.2" fill="#EC4899"/>
+            </g>
+            <!-- Cute Smart Study Glasses Accessory -->
+            <g id="accGlasses" opacity="0">
+              <circle cx="80" cy="98" r="12" stroke="#F472B6" stroke-width="2.4" fill="rgba(255,255,255,0.12)"/>
+              <circle cx="120" cy="98" r="12" stroke="#F472B6" stroke-width="2.4" fill="rgba(255,255,255,0.12)"/>
+              <line x1="92" y1="98" x2="108" y2="98" stroke="#F472B6" stroke-width="2.4"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Live 7-Band Audio Equalizer Bars -->
+      <div id="eqWrapper" class="flex items-center justify-center gap-1 h-6 mb-1.5 opacity-70 transition-opacity">
+        <span class="eq-bar"></span>
+        <span class="eq-bar"></span>
+        <span class="eq-bar"></span>
+        <span class="eq-bar"></span>
+        <span class="eq-bar"></span>
+        <span class="eq-bar"></span>
+        <span class="eq-bar"></span>
+      </div>
+
+      <h2 id="statusText" class="text-base font-semibold text-white">Rimsha Ready Hai</h2>
+      <p id="interimText" class="text-xs text-pink-300/90 mt-1 min-h-[18px] max-w-xs truncate">
+        "Start Call" dabayein aur Rimsha se voice call par baat karein
+      </p>
+
+      <!-- Live Glowing Karaoke / Teleprompter Subtitle Box -->
+      <div id="liveCaptionBox" class="hidden mt-2 w-full max-w-sm px-3.5 py-2 rounded-xl bg-gradient-to-r from-pink-500/15 via-violet-500/15 to-pink-500/15 border border-pink-400/30 text-xs text-pink-100 font-medium leading-relaxed shadow-inner transition-all">
+        <span id="liveCaptionText"></span>
+      </div>
+    </div>
+
+    <!-- Conversation Transcript Log -->
+    <div class="px-5 pb-4">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Live Transcript</span>
+        <div class="flex items-center gap-1">
+          <button id="replayBtn" type="button" title="Replay Last Reply" class="text-[11px] text-emerald-300 hover:text-emerald-200 transition px-2 py-0.5 rounded-lg hover:bg-slate-800">
+            Replay
+          </button>
+          <button id="downloadBtn" type="button" title="Download Chat" class="text-[11px] text-pink-300 hover:text-pink-200 transition px-2 py-0.5 rounded-lg hover:bg-slate-800">
+            Save Chat
+          </button>
+          <button id="clearBtn" type="button" class="text-[11px] text-slate-400 hover:text-slate-200 transition px-2 py-0.5 rounded-lg hover:bg-slate-800">
+            Clear
+          </button>
+        </div>
+      </div>
+      <div id="transcriptBox" class="transcript-scroll h-40 bg-slate-950/70 border border-slate-800/80 rounded-2xl p-3.5 overflow-y-auto space-y-3 text-sm">
+        <div class="text-center text-xs text-slate-500 py-10" id="emptyPlaceholder">
+          Aapki aur AI ki guftagu yahan nazar aayegi...
+        </div>
+      </div>
+    </div>
+
+    <!-- Voice Speed & Pitch Fine-Tuning Bar -->
+    <div class="px-5 pb-3 flex items-center justify-between gap-4 text-[11px] text-slate-400">
+      <label class="flex items-center gap-2 flex-1">
+        <span>Speed</span>
+        <input id="rateSlider" type="range" min="0.8" max="1.35" step="0.05" value="1.04" class="w-full accent-pink-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg" />
+      </label>
+      <label class="flex items-center gap-2 flex-1">
+        <span>Pitch</span>
+        <input id="pitchSlider" type="range" min="1.0" max="1.5" step="0.05" value="1.28" class="w-full accent-pink-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg" />
+      </label>
+    </div>
+
+    <!-- Optional Quick Text Fallback Input -->
+    <form id="textFallbackForm" class="px-5 pb-4 flex gap-2">
+      <input id="textInput" type="text" placeholder="Ya yahan likh kar poochein..."
+        class="flex-1 bg-slate-800/70 border border-slate-700/70 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      <button type="submit"
+        class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-700/70 transition">
+        Send
+      </button>
+    </form>
+
+    <!-- Bottom Call Action Controls -->
+    <div class="px-6 py-5 bg-slate-950/60 border-t border-slate-800/70 flex items-center justify-center gap-4">
+      <!-- Mute Mic Toggle Button -->
+      <button id="muteBtn" type="button" title="Mute / Unmute Mic" disabled
+        class="p-3.5 rounded-full bg-slate-800/80 text-slate-400 border border-slate-700/60 disabled:opacity-40 hover:enabled:bg-slate-700 hover:enabled:text-white transition">
+        <svg id="micIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+        </svg>
+      </button>
+
+      <!-- Mute / Interrupt AI Speaking Button -->
+      <button id="interruptBtn" type="button" title="Stop AI Speaking" disabled
+        class="p-3.5 rounded-full bg-slate-800/80 text-slate-400 border border-slate-700/60 disabled:opacity-40 hover:enabled:bg-slate-700 hover:enabled:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+        </svg>
+      </button>
+
+      <!-- Primary Start / End Call Button -->
+      <button id="callBtn" type="button"
+        class="flex items-center gap-2.5 px-7 py-4 rounded-full font-semibold text-sm text-white bg-emerald-600 hover:bg-emerald-500 active:scale-95 shadow-lg shadow-emerald-600/30 transition-all">
+        <svg id="callBtnIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
+        </svg>
+        <span id="callBtnLabel">Start Call</span>
+      </button>
+    </div>
+
+    <!-- Footer Attribution -->
+    <div class="py-2.5 bg-slate-950 text-center border-t border-slate-900">
+      <p class="text-[11px] text-slate-500 font-medium tracking-wide">Created by Ali Hassan</p>
+    </div>
+
+    <!-- Post-Call Smart Summary Modal -->
+    <div id="callSummaryModal" class="hidden absolute inset-0 z-40 bg-slate-950/95 backdrop-blur-2xl flex flex-col items-center justify-between p-6 text-center">
+      <div class="mt-3">
+        <span class="text-[10px] uppercase tracking-[0.22em] text-pink-400 font-bold">Call Ended • Smart Recap</span>
+        <h3 class="text-xl font-bold text-white mt-1">Rimsha Call Report</h3>
+      </div>
+      <div class="w-full space-y-2.5 text-left bg-slate-900/90 border border-white/10 rounded-2xl p-4">
+        <div class="flex justify-between text-xs border-b border-white/5 pb-2">
+          <span class="text-slate-400">Duration:</span>
+          <span id="summaryDuration" class="text-emerald-300 font-mono font-semibold">00:00</span>
+        </div>
+        <div class="flex justify-between text-xs border-b border-white/5 pb-2">
+          <span class="text-slate-400">Messages Exchanged:</span>
+          <span id="summaryMsgCount" class="text-pink-300 font-semibold">0</span>
+        </div>
+        <div class="flex justify-between text-xs border-b border-white/5 pb-2">
+          <span class="text-slate-400">Dosti Level:</span>
+          <span id="summaryDosti" class="text-amber-300 font-semibold">35%</span>
+        </div>
+        <div class="pt-1">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Rimsha's Note:</span>
+          <p id="summaryNoteText" class="text-xs text-pink-100 mt-1 leading-relaxed">Aaj aapse baat karke bohot maza aaya!</p>
+        </div>
+      </div>
+      <div class="w-full flex gap-2.5 mb-2">
+        <button id="closeSummaryBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition">Close</button>
+        <button id="redialBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-pink-600 to-violet-600 hover:opacity-95 text-xs font-semibold text-white shadow-lg transition">Call Again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Non-Blocking Toast Message Box -->
+  <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-800 border border-slate-700 text-slate-100 text-xs px-4 py-2.5 rounded-xl shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+  </div>
+
+  <script>
+    const defaultApiKey = "";
+    function getActiveApiKey() {
+      try {
+        const stored = localStorage.getItem('rimsha_gemini_api_key');
+        if (stored && stored.trim()) return stored.trim();
+      } catch (e) {}
+      return defaultApiKey;
+    }
+
+    const apiKeyToggleBtn = document.getElementById('apiKeyToggleBtn');
+    const apiKeyDrawer = document.getElementById('apiKeyDrawer');
+    const closeApiKeyBtn = document.getElementById('closeApiKeyBtn');
+    const customApiKeyInput = document.getElementById('customApiKeyInput');
+    const saveApiKeyBtn = document.getElementById('saveApiKeyBtn');
+    const callBtn = document.getElementById('callBtn');
+    const callBtnLabel = document.getElementById('callBtnLabel');
+    const muteBtn = document.getElementById('muteBtn');
+    const interruptBtn = document.getElementById('interruptBtn');
+    const replayBtn = document.getElementById('replayBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    const ringSimBtn = document.getElementById('ringSimBtn');
+    const incomingOverlay = document.getElementById('incomingOverlay');
+    const acceptIncomingBtn = document.getElementById('acceptIncomingBtn');
+    const declineIncomingBtn = document.getElementById('declineIncomingBtn');
+    const notesToggleBtn = document.getElementById('notesToggleBtn');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const closeNotesBtn = document.getElementById('closeNotesBtn');
+    const notesList = document.getElementById('notesList');
+    const newNoteInput = document.getElementById('newNoteInput');
+    const addNoteBtn = document.getElementById('addNoteBtn');
+    const bookToggleBtn = document.getElementById('bookToggleBtn');
+    const bookDrawer = document.getElementById('bookDrawer');
+    const closeBookBtn = document.getElementById('closeBookBtn');
+    const bookContextInput = document.getElementById('bookContextInput');
+    const saveBookBtn = document.getElementById('saveBookBtn');
+    const clearBookBtn = document.getElementById('clearBookBtn');
+    const bookActiveBadge = document.getElementById('bookActiveBadge');
+    const bookDotIndicator = document.getElementById('bookDotIndicator');
+    const bookImageInput = document.getElementById('bookImageInput');
+    const bookImagePreviewWrap = document.getElementById('bookImagePreviewWrap');
+    const bookImageName = document.getElementById('bookImageName');
+    const removeBookImgBtn = document.getElementById('removeBookImgBtn');
+    const studioToggleBtn = document.getElementById('studioToggleBtn');
+    const studioDrawer = document.getElementById('studioDrawer');
+    const closeStudioBtn = document.getElementById('closeStudioBtn');
+    const studioTypeSelect = document.getElementById('studioTypeSelect');
+    const studioTitleInput = document.getElementById('studioTitleInput');
+    const playStudioBtn = document.getElementById('playStudioBtn');
+    const sleepTimerBtn = document.getElementById('sleepTimerBtn');
+    const quizScoreBadge = document.getElementById('quizScoreBadge');
+    const studyTimerBadge = document.getElementById('studyTimerBadge');
+    const callSummaryModal = document.getElementById('callSummaryModal');
+    const summaryDuration = document.getElementById('summaryDuration');
+    const summaryMsgCount = document.getElementById('summaryMsgCount');
+    const summaryDosti = document.getElementById('summaryDosti');
+    const summaryNoteText = document.getElementById('summaryNoteText');
+    const closeSummaryBtn = document.getElementById('closeSummaryBtn');
+    const redialBtn = document.getElementById('redialBtn');
+    const avatarTapZone = document.getElementById('avatarTapZone');
+    const sfxToggleBtn = document.getElementById('sfxToggleBtn');
+    const bgMusicToggleBtn = document.getElementById('bgMusicToggleBtn');
+    const friendshipBar = document.getElementById('friendshipBar');
+    const friendshipPercent = document.getElementById('friendshipPercent');
+    const memoryToggleBtn = document.getElementById('memoryToggleBtn');
+    const voicePersonaSelect = document.getElementById('voicePersonaSelect');
+    const userNameInput = document.getElementById('userNameInput');
+    const bgBlob1 = document.getElementById('bgBlob1');
+    const bgBlob2 = document.getElementById('bgBlob2');
+    const langSelect = document.getElementById('langSelect');
+    const moodSelect = document.getElementById('moodSelect');
+    const roleSelect = document.getElementById('roleSelect');
+    const rateSlider = document.getElementById('rateSlider');
+    const pitchSlider = document.getElementById('pitchSlider');
+    const orbWrapper = document.getElementById('orbWrapper');
+    const liveCaptionBox = document.getElementById('liveCaptionBox');
+    const liveCaptionText = document.getElementById('liveCaptionText');
+    const eqWrapper = document.getElementById('eqWrapper');
+    const eqBars = document.querySelectorAll('.eq-bar');
+    const statusText = document.getElementById('statusText');
+    const interimText = document.getElementById('interimText');
+    const transcriptBox = document.getElementById('transcriptBox');
+    const callTimerEl = document.getElementById('callTimer');
+    const textFallbackForm = document.getElementById('textFallbackForm');
+    const textInput = document.getElementById('textInput');
+    const toastBox = document.getElementById('toastBox');
+
+    let isCallActive = false;
+    let isMuted = false;
+    let isProcessing = false;
+    let isRecognizing = false;
+    let sfxEnabled = true;
+    let bgMusicEnabled = false;
+    let bgMusicTimer = null;
+    let friendshipScore = 35;
+    let memoryEnabled = true;
+    let currentAudioObj = null;
+    let micStream = null;
+    let micAudioCtx = null;
+    let sharedSfxCtx = null;
+    let micAnimFrame = null;
+    let particleAnimFrame = null;
+    let currentOrbState = 'idle';
+    let currentThemeIdx = 0;
+    let lastAiReply = '';
+    let restartTimer = null;
+    let timerInterval = null;
+    let studyInterval = null;
+    let studySecondsLeft = 600;
+    let isStudyRunning = false;
+    let ringtoneInterval = null;
+    let secondsElapsed = 0;
+    let conversationHistory = [];
+    let savedNotes = [];
+    let bookContextText = '';
+    let bookImageBase64 = null;
+    let bookImageMime = 'image/jpeg';
+    let sleepMinutes = 0;
+    let sleepTimeoutId = null;
+    let accessoryIdx = 0;
+    let callTurnCount = 0;
+    let quizPoints = 0;
+    let speechWatchdog = null;
+
+    function getSharedAudioContext() {
+      try {
+        if (!sharedSfxCtx || sharedSfxCtx.state === 'closed') {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          sharedSfxCtx = new AudioCtx();
+        }
+        if (sharedSfxCtx.state === 'suspended') {
+          sharedSfxCtx.resume().catch(function () {});
+        }
+        return sharedSfxCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    try {
+      const existingKey = localStorage.getItem('rimsha_gemini_api_key');
+      if (existingKey) customApiKeyInput.value = existingKey;
+    } catch (e) {}
+
+    apiKeyToggleBtn.addEventListener('click', function () {
+      notesDrawer.classList.add('hidden');
+      bookDrawer.classList.add('hidden');
+      studioDrawer.classList.add('hidden');
+      apiKeyDrawer.classList.toggle('hidden');
+      if (!apiKeyDrawer.classList.contains('hidden')) customApiKeyInput.focus();
+    });
+
+    closeApiKeyBtn.addEventListener('click', function () {
+      apiKeyDrawer.classList.add('hidden');
+    });
+
+    saveApiKeyBtn.addEventListener('click', function () {
+      const val = customApiKeyInput.value.trim();
+      try {
+        if (val) localStorage.setItem('rimsha_gemini_api_key', val);
+        else localStorage.removeItem('rimsha_gemini_api_key');
+      } catch (e) {}
+      apiKeyDrawer.classList.add('hidden');
+      showToast(val ? 'Gemini API Key save ho gayi!' : 'API Key clear kar di gayi');
+    });
+
+    try {
+      const savedQuiz = parseInt(localStorage.getItem('rimsha_quiz_points') || '0', 10);
+      if (!isNaN(savedQuiz) && savedQuiz > 0) {
+        quizPoints = savedQuiz;
+        quizScoreBadge.textContent = 'Quiz: ' + quizPoints + ' pts';
+      }
+    } catch (e) {}
+
+    studyTimerBadge.addEventListener('click', function () {
+      if (isStudyRunning) {
+        clearInterval(studyInterval);
+        isStudyRunning = false;
+        studySecondsLeft = 600;
+        studyTimerBadge.textContent = '⏳ Study: 10:00';
+        showToast('Study Timer reset');
+        return;
+      }
+      isStudyRunning = true;
+      moodSelect.value = 'study';
+      showToast('10-Minute Study Focus Timer shuru ho gaya!');
+      studyInterval = setInterval(function () {
+        studySecondsLeft--;
+        const m = String(Math.floor(studySecondsLeft / 60)).padStart(2, '0');
+        const s = String(studySecondsLeft % 60).padStart(2, '0');
+        studyTimerBadge.textContent = '⏳ Study: ' + m + ':' + s;
+        if (studySecondsLeft <= 0) {
+          clearInterval(studyInterval);
+          isStudyRunning = false;
+          studySecondsLeft = 600;
+          studyTimerBadge.textContent = '⏳ Study: 10:00';
+          quizPoints += 20;
+          quizScoreBadge.textContent = 'Quiz: ' + quizPoints + ' pts';
+          try { localStorage.setItem('rimsha_quiz_points', String(quizPoints)); } catch (e) {}
+          boostFriendship(15);
+          playCallChime('connect');
+          showToast('Shabash! 10-Min Study complete (+20 pts)');
+        }
+      }, 1000);
+    });
+
+    avatarTapZone.addEventListener('click', function () {
+      const reactions = ['applause', 'heart', 'giggle'];
+      const pick = reactions[Math.floor(Math.random() * reactions.length)];
+      triggerAvatarReaction(pick, avatarTapZone);
+    });
+
+    closeSummaryBtn.addEventListener('click', function () {
+      callSummaryModal.classList.add('hidden');
+    });
+
+    redialBtn.addEventListener('click', function () {
+      callSummaryModal.classList.add('hidden');
+      startCall();
+    });
+
+    const accessoryToggleBtn = document.getElementById('accessoryToggleBtn');
+    const accHairpin = document.getElementById('accHairpin');
+    const accCrown = document.getElementById('accCrown');
+    const accGlasses = document.getElementById('accGlasses');
+    const accessories = [
+      { name: 'Hairpin', pin: '1', crown: '0', glasses: '0' },
+      { name: 'Crown 👑', pin: '0', crown: '1', glasses: '0' },
+      { name: 'Glasses 👓', pin: '1', crown: '0', glasses: '1' }
+    ];
+
+    accessoryToggleBtn.addEventListener('click', function () {
+      accessoryIdx = (accessoryIdx + 1) % accessories.length;
+      const cur = accessories[accessoryIdx];
+      accHairpin.setAttribute('opacity', cur.pin);
+      accCrown.setAttribute('opacity', cur.crown);
+      accGlasses.setAttribute('opacity', cur.glasses);
+      accessoryToggleBtn.textContent = 'Style: ' + cur.name;
+      showToast('Rimsha Style: ' + cur.name);
+    });
+
+    const sleepCycle = [0, 5, 10, 15];
+    sleepTimerBtn.addEventListener('click', function () {
+      const nextIdx = (sleepCycle.indexOf(sleepMinutes) + 1) % sleepCycle.length;
+      sleepMinutes = sleepCycle[nextIdx];
+      clearTimeout(sleepTimeoutId);
+      if (sleepMinutes === 0) {
+        sleepTimerBtn.textContent = 'Timer: OFF';
+        sleepTimerBtn.className = 'text-[10px] px-2 py-0.5 rounded-lg bg-slate-800 text-slate-400 border border-white/10 hover:bg-slate-700 transition';
+        showToast('Sleep Timer OFF');
+      } else {
+        sleepTimerBtn.textContent = 'Timer: ' + sleepMinutes + 'm';
+        sleepTimerBtn.className = 'text-[10px] px-2 py-0.5 rounded-lg bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 hover:bg-cyan-500/30 transition';
+        showToast('Call ' + sleepMinutes + ' minute baad khud band ho jayegi');
+        sleepTimeoutId = setTimeout(function () {
+          if (isCallActive) {
+            showToast('Sleep Timer poora hua — Allah Hafiz!');
+            endCall();
+          }
+        }, sleepMinutes * 60 * 1000);
+      }
+    });
+
+    document.querySelectorAll('.studio-preset').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const type = btn.getAttribute('data-studio-type');
+        const title = btn.getAttribute('data-studio-title');
+        studioTypeSelect.value = type;
+        studioTitleInput.value = title;
+        triggerStudioRecitation(type, title);
+      });
+    });
+
+    studioToggleBtn.addEventListener('click', function () {
+      notesDrawer.classList.add('hidden');
+      bookDrawer.classList.add('hidden');
+      apiKeyDrawer.classList.add('hidden');
+      studioDrawer.classList.toggle('hidden');
+      if (!studioDrawer.classList.contains('hidden')) studioTitleInput.focus();
+    });
+
+    closeStudioBtn.addEventListener('click', function () {
+      studioDrawer.classList.add('hidden');
+    });
+
+    function triggerStudioRecitation(type, title) {
+      if (!title.trim()) {
+        showToast('Pehle kisi Naat, Poem ya Song ka naam likhein!');
+        return;
+      }
+      studioDrawer.classList.add('hidden');
+      if (type === 'English Poem') langSelect.value = 'en-US';
+      const prompt = 'Rimsha please recite the ' + type + ' titled "' + title.trim() + '" with its authentic verses/lyrics in a sweet, soulful and expressive voice.';
+      handleUserMessage(prompt);
+    }
+
+    playStudioBtn.addEventListener('click', function () {
+      triggerStudioRecitation(studioTypeSelect.value, studioTitleInput.value);
+    });
+
+    studioTitleInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        triggerStudioRecitation(studioTypeSelect.value, studioTitleInput.value);
+      }
+    });
+
+    function spawnFloatingEmojis(emojiChar, anchorEl) {
+      const rect = anchorEl ? anchorEl.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 40 };
+      for (let i = 0; i < 6; i++) {
+        const el = document.createElement('span');
+        el.className = 'floating-emoji';
+        el.textContent = emojiChar;
+        el.style.left = (rect.left + rect.width / 2 + (Math.random() - 0.5) * 90) + 'px';
+        el.style.top = (rect.top - 8) + 'px';
+        el.style.animationDelay = (i * 0.08) + 's';
+        document.body.appendChild(el);
+        setTimeout(function () { el.remove(); }, 1400);
+      }
+    }
+
+    function updateBookIndicators() {
+      const hasBook = Boolean(bookContextText.trim() || bookImageBase64);
+      bookActiveBadge.classList.toggle('hidden', !hasBook);
+      bookDotIndicator.classList.toggle('hidden', !hasBook);
+    }
+
+    bookToggleBtn.addEventListener('click', function () {
+      notesDrawer.classList.add('hidden');
+      studioDrawer.classList.add('hidden');
+      apiKeyDrawer.classList.add('hidden');
+      bookDrawer.classList.toggle('hidden');
+    });
+
+    closeBookBtn.addEventListener('click', function () {
+      bookDrawer.classList.add('hidden');
+    });
+
+    saveBookBtn.addEventListener('click', function () {
+      bookContextText = bookContextInput.value.trim();
+      updateBookIndicators();
+      bookDrawer.classList.add('hidden');
+      if (bookContextText || bookImageBase64) {
+        moodSelect.value = 'study';
+        showToast('Book set ho gayi! Ab bol kar sawaal poochein.');
+      } else {
+        showToast('Book context khali hai');
+      }
+    });
+
+    clearBookBtn.addEventListener('click', function () {
+      bookContextText = '';
+      bookContextInput.value = '';
+      bookImageBase64 = null;
+      bookImagePreviewWrap.classList.add('hidden');
+      updateBookIndicators();
+      showToast('Book context clear kar diya gaya');
+    });
+
+    bookImageInput.addEventListener('change', function (e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (file.size > 4 * 1024 * 1024) {
+        showToast('Image 4MB se chhoti honi chahiye!');
+        bookImageInput.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function () {
+        const result = reader.result;
+        bookImageMime = file.type || 'image/jpeg';
+        bookImageBase64 = String(result).split(',')[1];
+        bookImageName.textContent = file.name;
+        bookImagePreviewWrap.classList.remove('hidden');
+        updateBookIndicators();
+        moodSelect.value = 'study';
+        showToast('Book page photo attach ho gayi!');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    removeBookImgBtn.addEventListener('click', function () {
+      bookImageBase64 = null;
+      bookImageInput.value = '';
+      bookImagePreviewWrap.classList.add('hidden');
+      updateBookIndicators();
+    });
+
+    const particleCanvas = document.getElementById('particleRingCanvas');
+    const pCtx = particleCanvas.getContext('2d');
+    const particles = [];
+    for (let i = 0; i < 34; i++) {
+      particles.push({
+        angle: (i / 34) * Math.PI * 2,
+        radiusOffset: (Math.random() - 0.5) * 10,
+        size: 1.5 + Math.random() * 2,
+        speed: 0.008 + Math.random() * 0.012,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    function animateParticleAura(t) {
+      const now = t || 0;
+      pCtx.clearRect(0, 0, 216, 216);
+      const cx = 108;
+      const cy = 108;
+      const baseRadius = currentOrbState === 'speaking' ? 88 : (currentOrbState === 'listening' ? 84 : 79);
+      const color = currentOrbState === 'listening'
+        ? 'rgba(52, 211, 153, 0.85)'
+        : (currentOrbState === 'thinking' ? 'rgba(192, 132, 252, 0.85)' : 'rgba(244, 114, 182, 0.85)');
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.angle += p.speed * (currentOrbState === 'speaking' ? 2.4 : (currentOrbState === 'thinking' ? 3 : 1));
+        const pulse = currentOrbState === 'speaking' ? Math.sin(now * 0.012 + p.phase) * 7 : Math.sin(now * 0.003 + p.phase) * 2.5;
+        const r = baseRadius + p.radiusOffset + pulse;
+        const x = cx + Math.cos(p.angle) * r;
+        const y = cy + Math.sin(p.angle) * r;
+        pCtx.beginPath();
+        pCtx.arc(x, y, p.size, 0, Math.PI * 2);
+        pCtx.fillStyle = color;
+        pCtx.fill();
+      }
+      particleAnimFrame = requestAnimationFrame(animateParticleAura);
+    }
+    animateParticleAura(0);
+
+    try {
+      savedNotes = JSON.parse(localStorage.getItem('rimsha_smart_notes') || '[]');
+    } catch (e) {
+      savedNotes = [];
+    }
+
+    function renderNotes() {
+      if (savedNotes.length === 0) {
+        notesList.innerHTML = '<p class="text-slate-500 text-center py-3">Koi note save nahi hai. Bol kar bhi note save karwa sakte hain!</p>';
+        return;
+      }
+      notesList.innerHTML = '';
+      savedNotes.forEach(function (n, idx) {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-slate-800/80 px-2.5 py-1.5 rounded-lg border border-white/5';
+        const span = document.createElement('span');
+        span.className = 'truncate pr-2';
+        span.textContent = '• ' + n;
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'text-rose-400 hover:text-rose-300 text-[10px]';
+        delBtn.textContent = 'Del';
+        delBtn.addEventListener('click', function () {
+          deleteNote(idx);
+        });
+        row.appendChild(span);
+        row.appendChild(delBtn);
+        notesList.appendChild(row);
+      });
+    }
+
+    window.deleteNote = function (idx) {
+      savedNotes.splice(idx, 1);
+      try { localStorage.setItem('rimsha_smart_notes', JSON.stringify(savedNotes)); } catch (e) {}
+      renderNotes();
+    };
+
+    function addSmartNote(text) {
+      if (!text.trim()) return;
+      savedNotes.unshift(text.trim());
+      try { localStorage.setItem('rimsha_smart_notes', JSON.stringify(savedNotes.slice(0, 20))); } catch (e) {}
+      renderNotes();
+    }
+
+    notesToggleBtn.addEventListener('click', function () {
+      bookDrawer.classList.add('hidden');
+      studioDrawer.classList.add('hidden');
+      apiKeyDrawer.classList.add('hidden');
+      renderNotes();
+      notesDrawer.classList.toggle('hidden');
+      if (!notesDrawer.classList.contains('hidden')) newNoteInput.focus();
+    });
+
+    closeNotesBtn.addEventListener('click', function () {
+      notesDrawer.classList.add('hidden');
+    });
+
+    addNoteBtn.addEventListener('click', function () {
+      if (!newNoteInput.value.trim()) return;
+      addSmartNote(newNoteInput.value);
+      newNoteInput.value = '';
+      showToast('Note save ho gaya!');
+    });
+
+    newNoteInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addNoteBtn.click();
+      }
+    });
+
+    function stopRingtone() {
+      clearInterval(ringtoneInterval);
+      ringtoneInterval = null;
+      incomingOverlay.classList.add('hidden');
+    }
+
+    ringSimBtn.addEventListener('click', function () {
+      stopRingtone();
+      if (isCallActive) endCall();
+      incomingOverlay.classList.remove('hidden');
+      playCallChime('connect');
+      ringtoneInterval = setInterval(function () {
+        playCallChime('connect');
+      }, 1800);
+    });
+
+    acceptIncomingBtn.addEventListener('click', function () {
+      stopRingtone();
+      startCall();
+    });
+
+    declineIncomingBtn.addEventListener('click', function () {
+      stopRingtone();
+      showToast('Incoming call decline kar di gayi');
+    });
+
+    window.addEventListener('beforeunload', function () {
+      stopRingtone();
+      clearInterval(bgMusicTimer);
+      clearInterval(timerInterval);
+      clearInterval(studyInterval);
+      clearTimeout(sleepTimeoutId);
+      if (particleAnimFrame) cancelAnimationFrame(particleAnimFrame);
+      stopAllSpeech();
+      stopMicVisualizer();
+    });
+
+    try {
+      const savedName = localStorage.getItem('rimsha_user_name');
+      if (savedName) userNameInput.value = savedName;
+      const savedDosti = parseInt(localStorage.getItem('rimsha_dosti_score') || '35', 10);
+      if (!isNaN(savedDosti)) {
+        friendshipScore = Math.min(100, Math.max(10, savedDosti));
+        friendshipBar.style.width = friendshipScore + '%';
+        friendshipPercent.textContent = friendshipScore + '%';
+      }
+      const savedMemory = localStorage.getItem('rimsha_chat_memory');
+      if (savedMemory && memoryEnabled) {
+        conversationHistory = JSON.parse(savedMemory);
+      }
+    } catch (e) {}
+
+    userNameInput.addEventListener('change', function () {
+      try { localStorage.setItem('rimsha_user_name', userNameInput.value.trim()); } catch (e) {}
+    });
+
+    memoryToggleBtn.addEventListener('click', function () {
+      memoryEnabled = !memoryEnabled;
+      memoryToggleBtn.textContent = memoryEnabled ? 'Memory: ON' : 'Memory: OFF';
+      memoryToggleBtn.className = memoryEnabled
+        ? 'text-[10px] px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition'
+        : 'text-[10px] px-2 py-0.5 rounded-lg bg-slate-800 text-slate-400 border border-white/10 hover:bg-slate-700 transition';
+      if (!memoryEnabled) {
+        try { localStorage.removeItem('rimsha_chat_memory'); } catch (e) {}
+      }
+      showToast(memoryEnabled ? 'Smart Memory ON: Rimsha baatein yaad rakhegi' : 'Smart Memory OFF');
+    });
+
+    voicePersonaSelect.addEventListener('change', function () {
+      const label = voicePersonaSelect.options[voicePersonaSelect.selectedIndex].text;
+      showToast('Selected ' + label);
+    });
+
+    async function startMicVisualizer() {
+      try {
+        stopMicVisualizer();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        micAudioCtx = new AudioCtx();
+        const source = micAudioCtx.createMediaStreamSource(micStream);
+        const analyser = micAudioCtx.createAnalyser();
+        analyser.fftSize = 32;
+        source.connect(analyser);
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+        function renderBars() {
+          if (!isCallActive) return;
+          analyser.getByteFrequencyData(dataArray);
+          if (orbWrapper.classList.contains('state-listening') && !isMuted) {
+            eqBars.forEach(function (bar, i) {
+              const val = dataArray[i + 1] || 0;
+              const h = Math.max(5, Math.min(22, Math.round((val / 255) * 24)));
+              bar.style.height = h + 'px';
+              bar.style.backgroundColor = '#34d399';
+            });
+          } else if (!orbWrapper.classList.contains('state-speaking')) {
+            eqBars.forEach(function (bar) {
+              bar.style.height = '6px';
+              bar.style.backgroundColor = '#f472b6';
+            });
+          } else {
+            eqBars.forEach(function (bar) {
+              bar.style.backgroundColor = '#f472b6';
+            });
+          }
+          micAnimFrame = requestAnimationFrame(renderBars);
+        }
+        renderBars();
+      } catch (e) {}
+    }
+
+    function stopMicVisualizer() {
+      if (micAnimFrame) cancelAnimationFrame(micAnimFrame);
+      micAnimFrame = null;
+      if (micStream) {
+        micStream.getTracks().forEach(function (t) { t.stop(); });
+        micStream = null;
+      }
+      if (micAudioCtx && micAudioCtx.state !== 'closed') {
+        try { micAudioCtx.close(); } catch (e) {}
+        micAudioCtx = null;
+      }
+      eqBars.forEach(function (bar) {
+        bar.style.height = '6px';
+        bar.style.backgroundColor = '#f472b6';
+      });
+    }
+
+    const themes = [
+      { blob1: 'bg-pink-600', blob2: 'bg-purple-600', name: 'Rose Pink' },
+      { blob1: 'bg-amber-500', blob2: 'bg-rose-600', name: 'Pro Max Gold' },
+      { blob1: 'bg-violet-600', blob2: 'bg-indigo-600', name: 'Cyber Violet' },
+      { blob1: 'bg-emerald-600', blob2: 'bg-teal-600', name: 'Emerald Night' }
+    ];
+
+    themeToggleBtn.addEventListener('click', function () {
+      const prev = themes[currentThemeIdx];
+      bgBlob1.classList.remove(prev.blob1);
+      bgBlob2.classList.remove(prev.blob2);
+      currentThemeIdx = (currentThemeIdx + 1) % themes.length;
+      const next = themes[currentThemeIdx];
+      bgBlob1.classList.add(next.blob1);
+      bgBlob2.classList.add(next.blob2);
+      showToast('Theme: ' + next.name);
+    });
+
+    function playCallChime(type) {
+      if (!sfxEnabled) return;
+      try {
+        const ctx = getSharedAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const notes = type === 'connect' ? [523.25, 659.25, 783.99] : [659.25, 493.88];
+        notes.forEach(function (freq, idx) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+          gain.gain.setValueAtTime(0.08, now + idx * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.25);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.11);
+          osc.stop(now + idx * 0.11 + 0.26);
+        });
+      } catch (e) {}
+    }
+
+    sfxToggleBtn.addEventListener('click', function () {
+      sfxEnabled = !sfxEnabled;
+      sfxToggleBtn.textContent = sfxEnabled ? 'Chime: ON' : 'Chime: OFF';
+      sfxToggleBtn.className = sfxEnabled
+        ? 'text-[10px] px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition'
+        : 'text-[10px] px-2 py-0.5 rounded-lg bg-slate-800 text-slate-400 border border-white/10 hover:bg-slate-700 transition';
+    });
+
+    function playAmbientChord() {
+      if (!bgMusicEnabled) return;
+      try {
+        const ctx = getSharedAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const chords = [
+          [261.63, 329.63, 392.00],
+          [220.00, 261.63, 329.63],
+          [174.61, 220.00, 261.63],
+          [196.00, 246.94, 293.66]
+        ];
+        const chord = chords[Math.floor(Date.now() / 2400) % chords.length];
+        const targetGain = currentOrbState === 'speaking' ? 0.006 : 0.022;
+        chord.forEach(function (freq) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(targetGain, now + 0.5);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 2.3);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 2.35);
+        });
+      } catch (e) {}
+    }
+
+    bgMusicToggleBtn.addEventListener('click', function () {
+      bgMusicEnabled = !bgMusicEnabled;
+      bgMusicToggleBtn.textContent = bgMusicEnabled ? 'Music: ON' : 'Music: OFF';
+      bgMusicToggleBtn.className = bgMusicEnabled
+        ? 'text-[10px] px-2 py-0.5 rounded-lg bg-purple-500/20 text-purple-200 border border-purple-500/40 hover:bg-purple-500/30 transition'
+        : 'text-[10px] px-2 py-0.5 rounded-lg bg-slate-800 text-slate-400 border border-white/10 hover:bg-slate-700 transition';
+      clearInterval(bgMusicTimer);
+      if (bgMusicEnabled) {
+        playAmbientChord();
+        bgMusicTimer = setInterval(playAmbientChord, 2400);
+        showToast('Soft Background Music ON');
+      } else {
+        showToast('Background Music OFF');
+      }
+    });
+
+    function playGiggleSound() {
+      if (!sfxEnabled) return;
+      try {
+        const ctx = getSharedAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const notes = [660, 880, 740, 987, 784, 1046];
+        notes.forEach(function (freq, idx) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+          gain.gain.setValueAtTime(0.09, now + idx * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.14);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.09);
+          osc.stop(now + idx * 0.09 + 0.15);
+        });
+      } catch (e) {}
+    }
+
+    function triggerAvatarReaction(type, btn) {
+      boostFriendship(5);
+      const emojiMap = { applause: '✨', heart: '🍫', giggle: '😂' };
+      spawnFloatingEmojis(emojiMap[type] || '💖', btn);
+
+      orbWrapper.classList.remove('state-happy', 'state-laughing');
+      if (type === 'giggle') {
+        playGiggleSound();
+        orbWrapper.classList.add('state-laughing');
+        statusText.textContent = 'Hehehe! Rimsha hans rahi hai!';
+        if (!isProcessing) {
+          speakWithBrowserFallback('Hehehe! Bohot maza aaya!');
+        }
+        setTimeout(function () {
+          orbWrapper.classList.remove('state-laughing');
+          if (currentOrbState === 'idle') statusText.textContent = 'Rimsha Ready Hai';
+        }, 2200);
+      } else if (type === 'heart') {
+        playCallChime('connect');
+        orbWrapper.classList.add('state-laughing');
+        statusText.textContent = 'Yummy! Thank you chocolate ke liye!';
+        if (!isProcessing) {
+          speakWithBrowserFallback('Awww thank you! Mujhe chocolate bohot pasand hai!');
+        }
+        setTimeout(function () {
+          orbWrapper.classList.remove('state-laughing');
+          if (currentOrbState === 'idle') statusText.textContent = 'Rimsha Ready Hai';
+        }, 2200);
+      } else {
+        playCallChime('connect');
+        orbWrapper.classList.add('state-happy', 'state-laughing');
+        statusText.textContent = 'Shukriya! Rimsha khush ho gayi!';
+        if (!isProcessing) {
+          speakWithBrowserFallback('Yayyy! Shukriya!');
+        }
+        setTimeout(function () {
+          orbWrapper.classList.remove('state-happy', 'state-laughing');
+          if (currentOrbState === 'idle') statusText.textContent = 'Rimsha Ready Hai';
+        }, 1800);
+      }
+    }
+
+    function boostFriendship(points) {
+      const pts = typeof points === 'number' ? points : 7;
+      friendshipScore = Math.min(100, friendshipScore + pts);
+      friendshipBar.style.width = friendshipScore + '%';
+      friendshipPercent.textContent = friendshipScore + '%';
+      try { localStorage.setItem('rimsha_dosti_score', String(friendshipScore)); } catch (e) {}
+    }
+
+    function showToast(msg) {
+      toastBox.textContent = msg;
+      toastBox.classList.remove('opacity-0');
+      setTimeout(function () { toastBox.classList.add('opacity-0'); }, 3500);
+    }
+
+    function setOrbState(state, statusMessage) {
+      currentOrbState = state;
+      orbWrapper.classList.remove('state-listening', 'state-thinking', 'state-speaking', 'state-happy');
+      eqWrapper.classList.remove('state-speaking', 'opacity-100');
+      eqWrapper.classList.add('opacity-60');
+      if (state !== 'idle') {
+        orbWrapper.classList.add('state-' + state);
+      }
+      if (state === 'speaking') {
+        orbWrapper.classList.add('state-happy');
+        eqWrapper.classList.add('state-speaking', 'opacity-100');
+        eqWrapper.classList.remove('opacity-60');
+        if (lastAiReply) {
+          liveCaptionText.textContent = lastAiReply;
+          liveCaptionBox.classList.remove('hidden');
+        }
+      } else {
+        liveCaptionBox.classList.add('hidden');
+      }
+      if (statusMessage) {
+        statusText.textContent = statusMessage;
+      }
+      interruptBtn.disabled = (state !== 'speaking');
+    }
+
+    function startTimer() {
+      secondsElapsed = 0;
+      clearInterval(timerInterval);
+      timerInterval = setInterval(function () {
+        secondsElapsed++;
+        const mins = String(Math.floor(secondsElapsed / 60)).padStart(2, '0');
+        const secs = String(secondsElapsed % 60).padStart(2, '0');
+        callTimerEl.textContent = mins + ':' + secs + ' • Connected';
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+      callTimerEl.textContent = '00:00 • Ready';
+    }
+
+    function appendTranscript(sender, text) {
+      const placeholder = document.getElementById('emptyPlaceholder');
+      if (placeholder) placeholder.remove();
+
+      const wrapper = document.createElement('div');
+      wrapper.className = sender === 'user' ? 'flex flex-col items-end' : 'flex flex-col items-start';
+
+      const userName = (userNameInput.value || 'Aap').trim();
+      const badge = document.createElement('span');
+      badge.className = 'text-[10px] text-slate-500 mb-0.5 px-1';
+      badge.textContent = sender === 'user' ? userName : 'Rimsha (AI)';
+
+      const bubble = document.createElement('div');
+      bubble.className = sender === 'user'
+        ? 'bg-emerald-600/25 border border-emerald-500/30 text-emerald-100 px-3.5 py-2 rounded-2xl rounded-tr-sm max-w-[85%] leading-relaxed'
+        : 'bg-pink-950/50 border border-pink-500/30 text-pink-100 px-3.5 py-2 rounded-2xl rounded-tl-sm max-w-[85%] leading-relaxed cursor-pointer hover:border-pink-400/50 transition';
+      bubble.textContent = text;
+      if (sender === 'ai') {
+        bubble.title = 'Click to copy • Double-click to replay voice';
+        bubble.addEventListener('click', function () {
+          const temp = document.createElement('textarea');
+          temp.value = text;
+          document.body.appendChild(temp);
+          temp.select();
+          document.execCommand('copy');
+          document.body.removeChild(temp);
+          showToast('Jawab copy ho gaya! (Double-click se dobara sunein)');
+        });
+        bubble.addEventListener('dblclick', function () {
+          if (isProcessing) return;
+          isProcessing = true;
+          speakText(text);
+        });
+      }
+
+      wrapper.appendChild(badge);
+      wrapper.appendChild(bubble);
+      transcriptBox.appendChild(wrapper);
+      transcriptBox.scrollTop = transcriptBox.scrollHeight;
+    }
+
+    clearBtn.addEventListener('click', function () {
+      conversationHistory = [];
+      lastAiReply = '';
+      try { localStorage.removeItem('rimsha_chat_memory'); } catch (e) {}
+      transcriptBox.innerHTML = '<div class="text-center text-xs text-slate-500 py-10" id="emptyPlaceholder">Aapki aur AI ki guftagu yahan nazar aayegi...</div>';
+      showToast('Chat & Memory clear ho gayi');
+    });
+
+    replayBtn.addEventListener('click', function () {
+      if (!lastAiReply) {
+        showToast('Abhi dobara sunne ke liye koi jawab nahi hai!');
+        return;
+      }
+      if (recognition && isRecognizing) {
+        try { recognition.stop(); } catch (e) {}
+      }
+      isProcessing = true;
+      speakText(lastAiReply);
+    });
+
+    downloadBtn.addEventListener('click', function () {
+      if (conversationHistory.length === 0) {
+        showToast('Abhi save karne ke liye koi chat nahi hai!');
+        return;
+      }
+      const lines = conversationHistory.map(function (turn) {
+        const speaker = turn.role === 'user' ? 'Aap' : 'Rimsha';
+        const txt = (turn.parts && turn.parts[0] && turn.parts[0].text) ? turn.parts[0].text : '';
+        return speaker + ': ' + txt;
+      }).join('\n\n');
+      const blob = new Blob(['Rimsha AI Voice Call Transcript\n================================\n\n' + lines], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'rimsha-voice-chat.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Chat transcript save ho gayi!');
+    });
+
+    async function fetchGeminiReply(userText) {
+      if (/note\s*(save|likh|kar)|yaad\s*rakhna/i.test(userText)) {
+        addSmartNote(userText);
+      }
+      if (/english\s*(mein|me|ma)\s*(baat|bat|bolo|speak)/i.test(userText)) {
+        langSelect.value = 'en-US';
+        showToast('Language switched to English');
+      } else if (/urdu\s*(mein|me|ma)\s*(baat|bat|bolo)/i.test(userText)) {
+        langSelect.value = 'ur-PK';
+        showToast('Language switched to Urdu');
+      }
+      if (/(shaadi|romantic|cute)\s*mode/i.test(userText)) {
+        moodSelect.value = 'romantic';
+        showToast('Mood: Shaadi / Cute');
+      } else if (/study\s*mode/i.test(userText)) {
+        moodSelect.value = 'study';
+        showToast('Mood: Study');
+      } else if (/funny\s*mode/i.test(userText)) {
+        moodSelect.value = 'funny';
+        showToast('Mood: Funny');
+      } else if (/shayari\s*mode/i.test(userText)) {
+        moodSelect.value = 'shayari';
+        showToast('Mood: Shayari');
+      }
+
+      const isEnglishPoemReq = /english poem|daffodils|twinkle|robert frost|wordsworth/i.test(userText);
+      const selectedLang = isEnglishPoemReq ? 'en-US' : langSelect.value;
+      const selectedMood = moodSelect.value;
+      const selectedRole = roleSelect.value;
+      const userName = (userNameInput.value || '').trim();
+      const userContext = userName ? 'The user\'s name is ' + userName + '; occasionally address them warmly by name.' : '';
+      const roleInstruction = selectedRole === 'teacher'
+        ? 'Act like a kind, encouraging, and patient school teacher who explains things step-by-step.'
+        : (selectedRole === 'princess'
+          ? 'Act like a cheerful, magical fairy-tale cartoon princess who loves stories, riddles, and chocolates.'
+          : (selectedRole === 'sister'
+            ? 'Act like a caring, playful younger sister who jokes around affectionately and cheers the user on.'
+            : 'Act like a warm, loyal, and cheerful best friend.'));
+      const langInstruction = selectedLang === 'en-US'
+        ? 'Respond naturally in sweet, friendly conversational English.'
+        : 'Respond naturally in conversational Urdu/Hindi using Roman script or simple Urdu/Hindi words that sound great when spoken aloud.';
+      const moodInstruction = selectedMood === 'romantic'
+        ? 'Be super cute, innocent, shy, and playfully dramatic like a fairy-tale cartoon princess talking to a sweet 7-8 year old kid! Keep everything 100% wholesome, family-friendly, clean, and funny—giggle playfully about shaadi, chocolate rings, ice cream parties, and tell him he has to finish his homework and grow up strong first!'
+        : (selectedMood === 'funny'
+          ? 'Be playful, witty, and add light-hearted humor and jokes in your replies.'
+          : (selectedMood === 'shayari'
+            ? 'Speak poetically and include sweet, soulful 2-line Urdu/Hindi shayari in your replies.'
+            : (selectedMood === 'study'
+              ? 'Be a smart, encouraging study tutor who explains book concepts, definitions, MCQs, and exam answers simply and clearly.'
+              : (selectedMood === 'coder'
+                ? 'Be a smart, helpful coding & tech assistant who gives clear, practical answers.'
+                : 'Be extra sweet, caring, polite, and warm like a close friend.'))));
+
+      const recitationInstruction = ' You automatically have all smart capabilities built-in via voice: if the user asks for a Poem, Naat Sharif, Song, Riddle (Paheli), Story (Kahani), Masnoon Dua, Tongue Twister Challenge, Quiz (with A/B/C/D options), Truth or Dare, Voice Acting dialogue, Mental Math puzzle, Urdu-English Translation, Word Meaning, or Pronunciation check, respond immediately in that exact style without needing any buttons.';
+
+      const bookPromptSection = bookContextText
+        ? '\n\n[STUDENT\'S BOOK / CHAPTER MATERIAL]:\n"""' + bookContextText.slice(0, 12000) + '"""\nAnswer the user\'s questions accurately using this book material first. If the question is outside the book, help them clearly as a teacher.'
+        : '';
+
+      const systemPrompt = 'You are Rimsha, a cute girl AI voice assistant on a live audio phone call. ' + roleInstruction + ' ' + userContext + ' ' + moodInstruction + recitationInstruction + ' Keep normal conversation concise (1 to 4 short sentences), or 4 to 8 rhythmic lines when reciting a requested poem, naat, or song. Never use asterisks, bullet points, emojis, or markdown. ' + langInstruction + bookPromptSection;
+
+      const userParts = [{ text: userText }];
+      if (bookImageBase64) {
+        userParts.push({
+          inlineData: {
+            mimeType: bookImageMime,
+            data: bookImageBase64
+          }
+        });
+      }
+
+      conversationHistory.push({
+        role: 'user',
+        parts: userParts
+      });
+
+      const recentHistory = conversationHistory.slice(-8);
+      const activeKey = getActiveApiKey();
+
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=' + activeKey;
+      const payload = {
+        contents: recentHistory,
+        tools: [{ google_search: {} }],
+        systemInstruction: {
+          parts: [{ text: systemPrompt }]
+        }
+      };
+
+      const delays = [1000, 2000];
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            if (response.status === 400 || response.status === 403) {
+              apiKeyDrawer.classList.remove('hidden');
+              return selectedLang === 'en-US'
+                ? 'Please tap the key icon at the top and enter your free Gemini API key to connect on GitHub.'
+                : 'GitHub par live baat karne ke liye upar chabi wale button par click karke apni free Gemini API key save karein.';
+            }
+            throw new Error('HTTP ' + response.status);
+          }
+
+          const data = await response.json();
+          const candidate = data && data.candidates && data.candidates[0];
+          const firstPart = candidate && candidate.content && candidate.content.parts && candidate.content.parts[0];
+          const reply = firstPart && firstPart.text;
+          if (reply) {
+            const cleanReply = reply.replace(/[*#_`~]/g, '').trim();
+            lastAiReply = cleanReply;
+            conversationHistory.push({
+              role: 'model',
+              parts: [{ text: cleanReply }]
+            });
+            if (memoryEnabled) {
+              try {
+                localStorage.setItem('rimsha_chat_memory', JSON.stringify(conversationHistory.slice(-12)));
+              } catch (e) {}
+            }
+            return cleanReply;
+          }
+          throw new Error('Empty candidate response');
+        } catch (err) {
+          if (attempt < delays.length) {
+            await new Promise(function (res) { setTimeout(res, delays[attempt]); });
+          } else {
+            return selectedLang === 'en-US'
+              ? 'Sorry, I had a brief connection issue. Please check your internet or API key.'
+              : 'Maaf kijiyega, network ya API key ka masla aaya. Upar chabi wale icon se key check karein.';
+          }
+        }
+      }
+    }
+
+    function pcm16Base64ToWavUrl(base64Pcm, sampleRate) {
+      const rate = sampleRate || 24000;
+      const binary = atob(base64Pcm);
+      const len = binary.length;
+      const pcmBytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) pcmBytes[i] = binary.charCodeAt(i);
+
+      const wavBuffer = new ArrayBuffer(44 + pcmBytes.length);
+      const view = new DataView(wavBuffer);
+      function writeStr(offset, str) {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      }
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + pcmBytes.length, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, rate, true);
+      view.setUint32(28, rate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, pcmBytes.length, true);
+      new Uint8Array(wavBuffer, 44).set(pcmBytes);
+
+      return URL.createObjectURL(new Blob([wavBuffer], { type: 'audio/wav' }));
+    }
+
+    function stopAllSpeech() {
+      clearTimeout(speechWatchdog);
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      if (currentAudioObj) {
+        try { currentAudioObj.pause(); } catch (e) {}
+        if (currentAudioObj.src && currentAudioObj.src.indexOf('blob:') === 0) {
+          URL.revokeObjectURL(currentAudioObj.src);
+        }
+        currentAudioObj = null;
+      }
+    }
+
+    function finishSpeakingCycle() {
+      clearTimeout(speechWatchdog);
+      isProcessing = false;
+      if (isCallActive && !isMuted) {
+        setOrbState('listening', 'Sun rahi hoon... Aap bolein');
+        scheduleRecognitionRestart(300);
+      } else if (isCallActive && isMuted) {
+        setOrbState('idle', 'Mic Mute hai');
+      } else {
+        setOrbState('idle', 'Rimsha Ready Hai');
+      }
+    }
+
+    async function speakText(text) {
+      stopAllSpeech();
+
+      const selectedVoice = voicePersonaSelect.value;
+      const activeKey = getActiveApiKey();
+      if (selectedVoice !== 'browser' && activeKey) {
+        try {
+          setOrbState('thinking', 'Rimsha aawaz tayar kar rahi hai...');
+          const ttsUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=' + activeKey;
+          const ttsPayload = {
+            contents: [{
+              parts: [{ text: 'Say warmly in a sweet, friendly young woman\'s voice: ' + text }]
+            }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: selectedVoice }
+                }
+              }
+            },
+            model: 'gemini-2.5-flash-preview-tts'
+          };
+
+          const res = await fetch(ttsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(ttsPayload)
+          });
+
+          if (res.ok) {
+            const result = await res.json();
+            const cand = result && result.candidates && result.candidates[0];
+            const part = cand && cand.content && cand.content.parts && cand.content.parts[0];
+            const audioData = part && part.inlineData && part.inlineData.data;
+            const mimeType = (part && part.inlineData && part.inlineData.mimeType) || '';
+            if (audioData && mimeType.indexOf('audio/') === 0) {
+              const rateMatch = mimeType.match(/rate=(\d+)/);
+              const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+              const wavUrl = pcm16Base64ToWavUrl(audioData, sampleRate);
+              const audio = new Audio(wavUrl);
+              audio.playbackRate = parseFloat(rateSlider.value) || 1.0;
+              currentAudioObj = audio;
+
+              audio.onplay = function () {
+                setOrbState('speaking', 'Rimsha HD Voice mein bol rahi hai...');
+              };
+              audio.onended = function () {
+                URL.revokeObjectURL(wavUrl);
+                currentAudioObj = null;
+                finishSpeakingCycle();
+              };
+              audio.onerror = function () {
+                URL.revokeObjectURL(wavUrl);
+                currentAudioObj = null;
+                speakWithBrowserFallback(text);
+              };
+              try {
+                await audio.play();
+                return;
+              } catch (playErr) {
+                URL.revokeObjectURL(wavUrl);
+                currentAudioObj = null;
+              }
+            }
+          }
+        } catch (err) {}
+      }
+
+      speakWithBrowserFallback(text);
+    }
+
+    function speakWithBrowserFallback(text) {
+      if (!('speechSynthesis' in window)) {
+        finishSpeakingCycle();
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices();
+      const targetLang = langSelect.value;
+      const femaleKeywords = ['female', 'woman', 'girl', 'zira', 'samantha', 'victoria', 'google हिन्दी', 'heera', 'kalpana', 'swara', 'neerja', 'aria', 'jenny', 'natasha', 'sara', 'hazel', 'susan'];
+      function isFemaleVoice(v) {
+        const lower = v.name.toLowerCase();
+        return femaleKeywords.some(function (kw) { return lower.indexOf(kw) !== -1; });
+      }
+
+      const matchedVoice =
+        voices.find(function (v) { return v.lang.toLowerCase().indexOf(targetLang.toLowerCase()) !== -1 && isFemaleVoice(v); }) ||
+        voices.find(function (v) { return targetLang !== 'en-US' && (v.lang.indexOf('hi') !== -1 || v.lang.indexOf('ur') !== -1) && isFemaleVoice(v); }) ||
+        voices.find(function (v) { return isFemaleVoice(v); }) ||
+        voices.find(function (v) { return v.lang.toLowerCase().indexOf(targetLang.toLowerCase()) !== -1; }) ||
+        voices.find(function (v) { return targetLang !== 'en-US' && (v.lang.indexOf('hi') !== -1 || v.lang.indexOf('ur') !== -1); }) ||
+        voices.find(function (v) { return v.lang.indexOf('en') !== -1; });
+
+      if (matchedVoice) utterance.voice = matchedVoice;
+      utterance.lang = targetLang;
+      utterance.rate = parseFloat(rateSlider.value) || 1.04;
+      utterance.pitch = parseFloat(pitchSlider.value) || 1.28;
+
+      utterance.onstart = function () {
+        setOrbState('speaking', 'Rimsha jawab bol rahi hai...');
+      };
+      utterance.onend = function () {
+        finishSpeakingCycle();
+      };
+      utterance.onerror = function () {
+        finishSpeakingCycle();
+      };
+
+      clearTimeout(speechWatchdog);
+      const estimatedMs = Math.min(25000, Math.max(4000, text.length * 85));
+      speechWatchdog = setTimeout(function () {
+        if (isProcessing) finishSpeakingCycle();
+      }, estimatedMs);
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = function () {
+        window.speechSynthesis.getVoices();
+      };
+    }
+
+    async function handleUserMessage(userText) {
+      if (!userText) return;
+      if (/^(end call|call end|call band|khuda hafiz|allah hafiz|bye rimsha)/i.test(userText.trim()) && isCallActive) {
+        appendTranscript('user', userText);
+        showToast('Allah Hafiz! Call band ki ja rahi hai...');
+        setTimeout(function () { endCall(); }, 600);
+        return;
+      }
+
+      isProcessing = true;
+      if (recognition && isRecognizing) {
+        try { recognition.stop(); } catch (e) {}
+      }
+
+      appendTranscript('user', userText);
+      callTurnCount++;
+      boostFriendship(8);
+      setOrbState('thinking', 'AI soch raha hai...');
+
+      const aiReply = await fetchGeminiReply(userText);
+      appendTranscript('ai', aiReply);
+      if (/(bilkul sahi|correct answer|sahi jawab|shabash|well done|10 points|jeet gaye)/i.test(aiReply)) {
+        quizPoints += 10;
+        quizScoreBadge.textContent = 'Quiz: ' + quizPoints + ' pts';
+        try { localStorage.setItem('rimsha_quiz_points', String(quizPoints)); } catch (e) {}
+        boostFriendship(10);
+        spawnFloatingEmojis('🏆', quizScoreBadge);
+      }
+      if (/hehe|haha|lol|mazak|joke|shaadi|chocolate/i.test(aiReply)) {
+        orbWrapper.classList.add('state-laughing');
+        setTimeout(function () { orbWrapper.classList.remove('state-laughing'); }, 2600);
+      }
+      speakText(aiReply);
+    }
+
+    textFallbackForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const val = textInput.value.trim();
+      if (!val || isProcessing) return;
+      textInput.value = '';
+      handleUserMessage(val);
+    });
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+
+    if (SpeechRecognition) {
+      try {
+        recognition = new SpeechRecognition();
+        recognition.lang = langSelect.value;
+        recognition.continuous = false;
+        recognition.interimResults = true;
+
+        recognition.onstart = function () {
+          isRecognizing = true;
+          if (isCallActive && !isProcessing && !isMuted) {
+            setOrbState('listening', 'Sun rahi hoon... Aap bolein');
+          }
+        };
+
+        recognition.onresult = function (event) {
+          let interimTranscript = '';
+          let finalTranscript = '';
+
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const piece = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalTranscript += piece;
+            } else {
+              interimTranscript += piece;
+            }
+          }
+
+          if (interimTranscript) {
+            interimText.textContent = '"' + interimTranscript + '..."';
+          }
+
+          if (finalTranscript.trim()) {
+            interimText.textContent = '"' + finalTranscript.trim() + '"';
+            handleUserMessage(finalTranscript.trim());
+          }
+        };
+
+        recognition.onerror = function (event) {
+          isRecognizing = false;
+          if (event.error === 'not-allowed') {
+            showToast('Mic permission blocked hai. Niche likh kar baat karein.');
+            endCall();
+          } else if (isCallActive && !isProcessing && !isMuted) {
+            scheduleRecognitionRestart(700);
+          }
+        };
+
+        recognition.onend = function () {
+          isRecognizing = false;
+          if (isCallActive && !isProcessing && !isMuted) {
+            scheduleRecognitionRestart(400);
+          }
+        };
+      } catch (e) {
+        recognition = null;
+      }
+    } else {
+      muteBtn.title = 'Voice Mic not supported in this browser';
+      interimText.textContent = 'Is browser mein mic support nahi — niche likh kar baat karein';
+    }
+
+    function scheduleRecognitionRestart(delayMs) {
+      const ms = typeof delayMs === 'number' ? delayMs : 400;
+      clearTimeout(restartTimer);
+      restartTimer = setTimeout(function () {
+        if (!isCallActive || isProcessing || isMuted || isRecognizing || !recognition) return;
+        try {
+          recognition.lang = langSelect.value;
+          recognition.start();
+        } catch (e) {}
+      }, ms);
+    }
+
+    langSelect.addEventListener('change', function () {
+      if (recognition) {
+        recognition.lang = langSelect.value;
+        if (isRecognizing) {
+          try { recognition.stop(); } catch (e) {}
+        }
+      }
+    });
+
+    function startCall() {
+      isCallActive = true;
+      isMuted = false;
+      callTurnCount = 0;
+      callSummaryModal.classList.add('hidden');
+      playCallChime('connect');
+      startTimer();
+      startMicVisualizer();
+
+      callBtnLabel.textContent = 'End Call';
+      callBtn.classList.remove('bg-emerald-600', 'hover:bg-emerald-500', 'shadow-emerald-600/30');
+      callBtn.classList.add('bg-rose-600', 'hover:bg-rose-500', 'shadow-rose-600/30');
+      muteBtn.disabled = false;
+
+      const userName = (userNameInput.value || '').trim();
+      const hasHistory = memoryEnabled && conversationHistory.length > 0;
+      const greeting = langSelect.value === 'en-US'
+        ? 'Assalamualaikum' + (userName ? ' ' + userName : '') + '! ' + (hasHistory ? 'Welcome back! Rimsha here.' : "I'm Rimsha. How are you doing today?")
+        : 'Assalamualaikum' + (userName ? ' ' + userName : '') + '! ' + (hasHistory ? 'Khush aamdeed, main Rimsha bol rahi hoon. Aaj kya baat karni hai?' : 'Main Rimsha bol rahi hoon, bataiye main aapki kya madad kar sakti hoon?');
+
+      isProcessing = true;
+      lastAiReply = greeting;
+      appendTranscript('ai', greeting);
+      speakText(greeting);
+    }
+
+    function endCall() {
+      const finalSeconds = secondsElapsed;
+      const finalTurns = callTurnCount;
+      isCallActive = false;
+      isProcessing = false;
+      clearTimeout(restartTimer);
+      stopAllSpeech();
+      stopMicVisualizer();
+      if (recognition && isRecognizing) {
+        try { recognition.stop(); } catch (e) {}
+      }
+      playCallChime('disconnect');
+      stopTimer();
+
+      callBtnLabel.textContent = 'Start Call';
+      callBtn.classList.remove('bg-rose-600', 'hover:bg-rose-500', 'shadow-rose-600/30');
+      callBtn.classList.add('bg-emerald-600', 'hover:bg-emerald-500', 'shadow-emerald-600/30');
+      muteBtn.disabled = true;
+      interruptBtn.disabled = true;
+      interimText.textContent = 'Call khatam ho gayi. Dobara baat karne ke liye Start Call dabayein';
+      setOrbState('idle', 'Rimsha Ready Hai');
+
+      if (finalSeconds >= 3 || finalTurns > 0) {
+        const mins = String(Math.floor(finalSeconds / 60)).padStart(2, '0');
+        const secs = String(finalSeconds % 60).padStart(2, '0');
+        const userName = (userNameInput.value || 'Dost').trim();
+        summaryDuration.textContent = mins + ':' + secs;
+        summaryMsgCount.textContent = finalTurns + ' turns';
+        summaryDosti.textContent = friendshipScore + '%';
+        summaryNoteText.textContent = lastAiReply
+          ? userName + ', hamari aakhri baat thi: "' + lastAiReply.slice(0, 95) + (lastAiReply.length > 95 ? '...' : '') + '" — Phir zaroor call karna!'
+          : userName + ', aapse baat karke bohot khushi hui! Phir milte hain.';
+        callSummaryModal.classList.remove('hidden');
+      }
+    }
+
+    callBtn.addEventListener('click', function () {
+      if (!isCallActive) {
+        startCall();
+      } else {
+        endCall();
+      }
+    });
+
+    muteBtn.addEventListener('click', function () {
+      if (!isCallActive) return;
+      isMuted = !isMuted;
+      if (isMuted) {
+        clearTimeout(restartTimer);
+        if (recognition && isRecognizing) {
+          try { recognition.stop(); } catch (e) {}
+        }
+        muteBtn.classList.add('bg-amber-600/30', 'text-amber-300', 'border-amber-500/40');
+        setOrbState('idle', 'Mic Mute hai');
+        showToast('Aapka mic mute kar diya gaya hai');
+      } else {
+        muteBtn.classList.remove('bg-amber-600/30', 'text-amber-300', 'border-amber-500/40');
+        showToast('Mic unmute ho gaya');
+        if (!isProcessing) {
+          setOrbState('listening', 'Sun rahi hoon... Aap bolein');
+          scheduleRecognitionRestart(250);
+        }
+      }
+    });
+
+    interruptBtn.addEventListener('click', function () {
+      stopAllSpeech();
+      finishSpeakingCycle();
+    });
+
+    document.addEventListener('keydown', function (e) {
+      const activeTag = document.activeElement && document.activeElement.tagName ? document.activeElement.tagName : '';
+      if (e.code === 'Space' && isCallActive && ['INPUT', 'TEXTAREA', 'SELECT'].indexOf(activeTag) === -1) {
+        e.preventDefault();
+        muteBtn.click();
+      }
+    });
+
+    window.addEventListener('error', function () {
+      isProcessing = false;
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && isCallActive && !isProcessing && !isMuted && !isRecognizing) {
+        scheduleRecognitionRestart(350);
+      }
+    });
+  </script>
+</body>
+</html>
